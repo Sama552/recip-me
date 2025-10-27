@@ -3,14 +3,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { createClient } from '@/utils/supabase/server'
 import { ArrowLeft, Clock, Globe, Pencil, Users } from 'lucide-react'
-import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-
-type RecipeApiResponse = {
-	recipe: Recipe
-	existingTags: Tag[]
-}
 
 export default async function RecipePage({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params
@@ -21,24 +15,25 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
 		data: { user },
 	} = await supabase.auth.getUser()
 
-	// Fetch recipe data from our API endpoint
-	const cookieStore = await cookies()
-	const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/api/recipes/${id}`, {
-		headers: {
-			Cookie: cookieStore.toString(),
-		},
-	})
+	// Fetch recipe data directly from Supabase
+	const { data: recipe, error } = await supabase
+		.from('recipes')
+		.select(
+			`
+			*,
+			ingredients (*),
+			instructions (*),
+			recipe_tags (
+				tags (*)
+			)
+		`
+		)
+		.eq('id', id)
+		.single()
 
-	if (!response.ok) {
-		if (response.status === 404) {
-			notFound()
-		}
-		// Handle other errors
-		console.error('Error fetching recipe:', await response.text())
+	if (error || !recipe) {
 		notFound()
 	}
-
-	const { recipe } = (await response.json()) as RecipeApiResponse
 
 	const canEdit = user?.id === recipe.user_id
 

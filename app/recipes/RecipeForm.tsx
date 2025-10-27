@@ -30,10 +30,37 @@ interface RecipeFormProps {
 	recipe?: Recipe
 }
 
+// Helper function to parse PostgreSQL interval to minutes
+function parseIntervalToMinutes(interval: unknown): string {
+	if (!interval) return ''
+
+	// If it's already a number or string number, return it
+	if (typeof interval === 'number') return interval.toString()
+
+	const str = interval.toString()
+
+	// Parse formats like "00:30:00", "01:30:00", etc.
+	const timeMatch = str.match(/^(\d+):(\d+):(\d+)/)
+	if (timeMatch) {
+		const hours = parseInt(timeMatch[1])
+		const minutes = parseInt(timeMatch[2])
+		return (hours * 60 + minutes).toString()
+	}
+
+	// Parse formats like "30 minutes", "1 hour", "1 hour 30 minutes"
+	const minutesMatch = str.match(/(\d+)\s*minutes?/)
+	const hoursMatch = str.match(/(\d+)\s*hours?/)
+
+	let totalMinutes = 0
+	if (hoursMatch) totalMinutes += parseInt(hoursMatch[1]) * 60
+	if (minutesMatch) totalMinutes += parseInt(minutesMatch[1])
+
+	return totalMinutes > 0 ? totalMinutes.toString() : ''
+}
+
 export default function RecipeForm({ existingTags, recipe }: RecipeFormProps) {
 	const router = useRouter()
 	const [isSubmitting, setIsSubmitting] = useState(false)
-	// const { toast } = useToast()
 
 	// Form state
 	const [title, setTitle] = useState('')
@@ -52,8 +79,8 @@ export default function RecipeForm({ existingTags, recipe }: RecipeFormProps) {
 		if (recipe) {
 			setTitle(recipe.title)
 			setDescription(recipe.description || '')
-			setPrepTime(recipe.prep_time?.toString() || '')
-			setCookTime(recipe.cook_time?.toString() || '')
+			setPrepTime(parseIntervalToMinutes(recipe.prep_time))
+			setCookTime(parseIntervalToMinutes(recipe.cook_time))
 			setServings(recipe.servings?.toString() || '')
 
 			// Sort ingredients by name
@@ -135,8 +162,8 @@ export default function RecipeForm({ existingTags, recipe }: RecipeFormProps) {
 			const recipeData: RecipeFormData = {
 				title,
 				description,
-				prep_time: prepTime,
-				cook_time: cookTime,
+				prep_time: prepTime ? `${prepTime} minutes` : null,
+				cook_time: cookTime ? `${cookTime} minutes` : null,
 				servings: parseInt(servings) || null,
 				user_id: user.id,
 			}
@@ -220,7 +247,10 @@ export default function RecipeForm({ existingTags, recipe }: RecipeFormProps) {
 			router.push(`/recipes/${finalRecipeId}`)
 		} catch (error) {
 			console.error('Error saving recipe:', error)
-			// Here you would typically show an error message to the user
+			toast.error('Failed to save recipe', {
+				description:
+					error instanceof Error ? error.message : 'An unexpected error occurred. Please try again.',
+			})
 		} finally {
 			setIsSubmitting(false)
 		}
@@ -230,8 +260,8 @@ export default function RecipeForm({ existingTags, recipe }: RecipeFormProps) {
 		// Update form state with imported data
 		setTitle(importedRecipe.title || '')
 		setDescription(importedRecipe.description || '')
-		setPrepTime(importedRecipe.prep_time?.toString() || '')
-		setCookTime(importedRecipe.cook_time?.toString() || '')
+		setPrepTime(parseIntervalToMinutes(importedRecipe.prep_time))
+		setCookTime(parseIntervalToMinutes(importedRecipe.cook_time))
 		setServings(importedRecipe.servings?.toString() || '')
 
 		// Set ingredients
@@ -309,10 +339,11 @@ export default function RecipeForm({ existingTags, recipe }: RecipeFormProps) {
 					<Label htmlFor="prepTime">Prep Time (minutes)</Label>
 					<Input
 						id="prepTime"
-						type="text"
+						type="number"
 						value={prepTime}
 						onChange={e => setPrepTime(e.target.value)}
 						placeholder="e.g. 30"
+						min="0"
 					/>
 				</div>
 
@@ -320,10 +351,11 @@ export default function RecipeForm({ existingTags, recipe }: RecipeFormProps) {
 					<Label htmlFor="cookTime">Cook Time (minutes)</Label>
 					<Input
 						id="cookTime"
-						type="text"
+						type="number"
 						value={cookTime}
 						onChange={e => setCookTime(e.target.value)}
 						placeholder="e.g. 45"
+						min="0"
 					/>
 				</div>
 

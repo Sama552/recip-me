@@ -17,8 +17,8 @@ export type Recipe = DbRecipe & {
 export type RecipeFormData = {
 	title: string
 	description: string | null
-	prep_time: unknown | null
-	cook_time: unknown | null
+	prep_time: string | null
+	cook_time: string | null
 	servings: number | null
 	user_id: string | null
 }

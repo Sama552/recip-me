@@ -1,6 +1,5 @@
 import { Recipe, Tag } from '@/app/types/recipe'
 import { createClient } from '@/utils/supabase/server'
-import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
@@ -11,23 +10,12 @@ export async function GET(request: Request, { params }: { params: { id: string }
 		// Get the current user
 		const {
 			data: { user },
-			error: userError,
 		} = await supabase.auth.getUser()
-
-		const cookieStore = await cookies()
-
-		// Debug authentication
-		console.log('Auth Debug:', {
-			cookies: cookieStore.toString(),
-			user: user,
-			userError: userError,
-		})
 
 		if (!user) {
 			return NextResponse.json(
 				{
 					error: 'Unauthorized',
-					debug: { userError },
 				},
 				{ status: 401 }
 			)
@@ -84,7 +72,6 @@ export async function GET(request: Request, { params }: { params: { id: string }
 		return NextResponse.json(
 			{
 				error: 'Internal Server Error',
-				debug: error instanceof Error ? error.message : String(error),
 			},
 			{ status: 500 }
 		)

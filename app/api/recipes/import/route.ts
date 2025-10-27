@@ -117,24 +117,35 @@ function cleanAndValidateJSON(text: string) {
 	try {
 		// Remove any markdown code block syntax
 		text = text.replace(/```json\n?|\n?```/g, '')
+		text = text.trim()
 
-		// Remove any explanatory text before or after the JSON
-		text = text
-			.trim()
-			.replace(/^[^{]*/, '')
-			.replace(/[^}]*$/, '')
+		// Find the first { and last } to extract just the JSON object
+		const firstBrace = text.indexOf('{')
+		const lastBrace = text.lastIndexOf('}')
+
+		if (firstBrace === -1 || lastBrace === -1 || firstBrace >= lastBrace) {
+			throw new Error('No valid JSON object found in response')
+		}
+
+		// Extract just the JSON object
+		const jsonText = text.substring(firstBrace, lastBrace + 1)
 
 		// Parse the JSON to validate it
-		const parsed = JSON.parse(text)
-		console.log('parsed', parsed)
+		const parsed = JSON.parse(jsonText)
 
 		// Validate against our schema
 		const validated = RecipeSchema.parse(parsed)
 
 		return validated
 	} catch (error) {
+		if (error instanceof z.ZodError) {
+			console.error('Schema validation error:', error.errors)
+			throw new Error(
+				`Invalid recipe data: ${error.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')}`
+			)
+		}
 		console.error('JSON validation error:', error)
-		throw new Error('Failed to parse recipe data')
+		throw new Error('Failed to parse recipe data from response')
 	}
 }
 
@@ -162,8 +173,9 @@ export async function POST(request: Request) {
 		})
 
 		// Clean and validate the response
-		// @ts-ignore
-		const parsedRecipe = cleanAndValidateJSON(completion.content[0].text)
+		const responseText =
+			completion.content[0].type === 'text' ? completion.content[0].text : ''
+		const parsedRecipe = cleanAndValidateJSON(responseText)
 
 		// Add source information
 		parsedRecipe.source_url = url
